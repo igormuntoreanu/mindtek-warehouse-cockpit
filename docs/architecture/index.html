@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Warehouse Cockpit architecture</title>
+	<style>
+		:root {
+			color-scheme: light;
+			--ink: #1b2430;
+			--muted: #4d5b6a;
+			--line: #d5dde6;
+			--paper: #f4f7fa;
+			--card: #ffffff;
+			--accent: #0a6ed1;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+			color: var(--ink);
+			background: var(--paper);
+			line-height: 1.45;
+		}
+		header {
+			padding: 1.25rem 1.25rem 0.75rem;
+			background: var(--card);
+			border-bottom: 1px solid var(--line);
+		}
+		h1 { margin: 0 0 0.35rem; font-size: 1.45rem; }
+		header p { margin: 0; color: var(--muted); max-width: 46rem; }
+		nav {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0.4rem;
+			padding: 0.85rem 1.25rem;
+			background: var(--card);
+			border-bottom: 1px solid var(--line);
+			position: sticky;
+			top: 0;
+			z-index: 2;
+		}
+		nav a {
+			color: var(--accent);
+			text-decoration: none;
+			border: 1px solid var(--line);
+			border-radius: 999px;
+			padding: 0.25rem 0.7rem;
+			font-size: 0.9rem;
+			background: #fff;
+		}
+		main { padding: 1rem 1.25rem 3rem; display: grid; gap: 1rem; }
+		article {
+			background: var(--card);
+			border: 1px solid var(--line);
+			border-radius: 12px;
+			padding: 1rem 1rem 0.5rem;
+			scroll-margin-top: 4.5rem;
+		}
+		h2 { margin: 0 0 0.4rem; font-size: 1.15rem; }
+		.lead { margin: 0 0 0.8rem; color: var(--muted); }
+		.diagram {
+			overflow-x: auto;
+			padding: 0.5rem 0 1rem;
+		}
+		.diagram svg { max-width: 100%; height: auto; }
+		.error {
+			color: #8b1e1e;
+			background: #fdecec;
+			border-radius: 8px;
+			padding: 0.75rem;
+			white-space: pre-wrap;
+		}
+		footer {
+			padding: 0 1.25rem 2rem;
+			color: var(--muted);
+			font-size: 0.9rem;
+		}
+	</style>
+</head>
+<body>
+	<header>
+		<h1>Warehouse Cockpit architecture</h1>
+		<p>C4 diagrams for HM01. The first diagram is the business picture. Later diagrams show the browser app, its parts, the wave workflow, and how the demo is served.</p>
+	</header>
+	<nav>
+		<a href="#context">Context</a>
+		<a href="#containers">Containers</a>
+		<a href="#components">Live floor</a>
+		<a href="#waves">Waves</a>
+		<a href="#create">Create wave</a>
+		<a href="#release">Release wave</a>
+		<a href="#resolve">Resolve</a>
+		<a href="#published">Published</a>
+		<a href="#local">Local run</a>
+	</nav>
+	<main id="diagrams"></main>
+	<footer>
+		Sample data lives in the browser and resets on reload. Source notes are in the markdown files beside this page.
+	</footer>
+	<script type="module">
+		import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+		const diagrams = [
+			{
+				id: "context",
+				title: "1. System context",
+				lead: "A supervisor uses the cockpit. SAPUI5 supplies the controls. The logo returns to MindTek Work. The warehouse data is fictional and stays in the browser.",
+				source: `C4Context
+    title System Context diagram for Warehouse Cockpit
+    Person(supervisor, "Warehouse supervisor", "Plans waves and watches the HM01 floor")
+    System(cockpit, "Warehouse Cockpit", "Floor map and pick-wave desk for HM01")
+    System_Ext(sapui5, "SAPUI5", "UI library loaded from ui5.sap.com")
+    System_Ext(work, "MindTek Work", "Showcase page that links to this demo")
+    Rel(supervisor, cockpit, "Uses", "Web browser")
+    Rel(cockpit, sapui5, "Loads UI controls", "HTTPS")
+    Rel(cockpit, work, "Opens from the logo", "HTTPS")
+    UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")`
+			},
+			{
+				id: "containers",
+				title: "2. Containers",
+				lead: "One deployable application. There is no API and no database. The simulation runs inside the same page.",
+				source: `C4Container
+    title Container diagram for Warehouse Cockpit
+    Person(supervisor, "Warehouse supervisor", "Plans waves and watches HM01")
+    Container(spa, "Cockpit application", "SAPUI5 1.136", "Page and simulation in the browser")
+    System_Ext(sapui5, "SAPUI5", "UI library from ui5.sap.com")
+    System_Ext(work, "MindTek Work", "Showcase page for this demo")
+    Rel(supervisor, spa, "Uses", "Web browser")
+    Rel(spa, sapui5, "Loads UI controls", "HTTPS")
+    Rel(spa, work, "Opens from the logo", "HTTPS")
+    UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")`
+			},
+			{
+				id: "components",
+				title: "3. Live floor",
+				lead: "While the morning is live, the controller advances the engine, asks the presenter for screen data, and updates the map.",
+				source: `C4Component
+    title Component diagram for the live floor
+    Container_Boundary(spa, "Cockpit application") {
+        Component(shell, "App shell", "init.js", "Brand bar and component host")
+        Component(component, "UI component", "Component.js", "Creates engine, presenter, router")
+        Component(cockpit, "Cockpit controller", "JavaScript", "Clock, routes, and refresh")
+        Component(views, "Cockpit views", "XML", "Map, tiles, lists, details")
+        Component(model, "View model", "JSONModel", "Data the views bind to")
+        Component(presenter, "Presenter", "JavaScript", "Formats engine state")
+        Component(engine, "Simulation engine", "JavaScript", "HM01 state and clock")
+        Component(floorMap, "Floor map", "UI5 control", "SVG floor and selection")
+    }
+    Rel(shell, component, "Starts")
+    Rel(component, engine, "Creates")
+    Rel(cockpit, engine, "Ticks")
+    Rel(cockpit, presenter, "Reads")
+    Rel(presenter, engine, "Reads state")
+    Rel(cockpit, model, "Writes")
+    Rel(views, model, "Binds")
+    Rel(cockpit, floorMap, "Updates")
+    Rel(views, floorMap, "Hosts")
+    UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")`
+			},
+			{
+				id: "waves",
+				title: "4. Wave workflow",
+				lead: "The dialogs call the engine. Release is confirmed on the cockpit and then sent to the engine.",
+				source: `C4Component
+    title Component diagram for the wave workflow
+    Container_Boundary(spa, "Cockpit application") {
+        Component(cockpit, "Cockpit controller", "JavaScript", "Opens dialogs and refreshes")
+        Component(engine, "Simulation engine", "JavaScript", "Waves and exceptions")
+        Component(createWave, "Create wave dialog", "JavaScript", "Deliveries, strategy, preview")
+        Component(resolve, "Resolve dialog", "JavaScript", "Another bin, or skip")
+        Component(presenter, "Presenter", "JavaScript", "Dialog lists and texts")
+    }
+    Rel(cockpit, createWave, "Opens")
+    Rel(cockpit, resolve, "Opens")
+    Rel(cockpit, engine, "Releases")
+    Rel(createWave, engine, "Creates")
+    Rel(resolve, engine, "Resolves")
+    Rel(createWave, presenter, "Reads")
+    Rel(resolve, presenter, "Reads")
+    Rel(presenter, engine, "Reads state")
+    UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")`
+			},
+			{
+				id: "create",
+				title: "5. Create a pick wave",
+				lead: "The supervisor checks a preview, then creates a planned wave. Pickers are not assigned yet.",
+				source: `C4Dynamic
+    title Dynamic diagram - Create a pick wave
+    Person(supervisor, "Warehouse supervisor", "Chooses deliveries and a strategy")
+    Component(cockpit, "Cockpit controller", "JavaScript", "Opens the dialog")
+    Component(createWave, "Create wave dialog", "JavaScript", "Selection and preview")
+    Component(presenter, "Presenter", "JavaScript", "Deliveries and preview texts")
+    Component(engine, "Simulation engine", "JavaScript", "Preview and planned wave")
+    Rel(supervisor, cockpit, "Opens")
+    Rel(cockpit, createWave, "Shows dialog")
+    Rel(createWave, presenter, "Loads list")
+    Rel(createWave, engine, "Previews", "previewWave")
+    Rel(supervisor, createWave, "Confirms")
+    Rel(createWave, engine, "Creates", "createWave")
+    Rel(createWave, cockpit, "Opens wave")
+    UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")`
+			},
+			{
+				id: "release",
+				title: "6. Release a pick wave",
+				lead: "After confirmation, the engine assigns pickers. The map, tiles, and activity follow the work.",
+				source: `C4Dynamic
+    title Dynamic diagram - Release a pick wave
+    Person(supervisor, "Warehouse supervisor", "Confirms a planned wave")
+    Component(cockpit, "Cockpit controller", "JavaScript", "Confirms and refreshes")
+    Component(engine, "Simulation engine", "JavaScript", "Assigns pickers")
+    Component(presenter, "Presenter", "JavaScript", "Names pickers and formats data")
+    Component(floorMap, "Floor map", "UI5 control", "Shows pickers on routes")
+    Rel(supervisor, cockpit, "Confirms")
+    Rel(cockpit, engine, "Releases", "releaseWave")
+    Rel(cockpit, presenter, "Names pickers")
+    Rel(cockpit, presenter, "Reads floor")
+    Rel(cockpit, floorMap, "Updates")
+    UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")`
+			},
+			{
+				id: "resolve",
+				title: "7. Resolve a short pick or blocked bin",
+				lead: "The supervisor picks the rest from another bin, or ships that quantity short.",
+				source: `C4Dynamic
+    title Dynamic diagram - Resolve a pick exception
+    Person(supervisor, "Warehouse supervisor", "Clears a short pick or blocked bin")
+    Component(cockpit, "Cockpit controller", "JavaScript", "Opens resolve")
+    Component(resolve, "Resolve dialog", "JavaScript", "Another bin, or skip")
+    Component(presenter, "Presenter", "JavaScript", "Exception and alternatives")
+    Component(engine, "Simulation engine", "JavaScript", "Applies the resolution")
+    Rel(supervisor, cockpit, "Opens")
+    Rel(cockpit, resolve, "Shows dialog")
+    Rel(resolve, presenter, "Loads bins")
+    Rel(supervisor, resolve, "Chooses")
+    Rel(resolve, engine, "Resolves", "resolveException")
+    Rel(resolve, cockpit, "Refreshes")
+    UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")`
+			},
+			{
+				id: "published",
+				title: "8. Published demo",
+				lead: "The MindTek site serves the static webapp. The browser loads SAPUI5 from SAP and runs the morning locally.",
+				source: `C4Deployment
+    title Deployment diagram - Published demo
+    Deployment_Node(device, "Supervisor device", "Browser") {
+        Container(spa, "Warehouse Cockpit", "SAPUI5 1.136", "Runs the screen and the simulation")
+        Container_Ext(ui5, "SAPUI5 1.136.23", "JavaScript", "Loaded into this browser tab")
+    }
+    Deployment_Node(site, "MindTek site", "GitHub Pages") {
+        Container(files, "webapp files", "Static files", "HTML, views, and scripts")
+    }
+    Deployment_Node(cdn, "SAPUI5 CDN", "ui5.sap.com") {
+        Container_Ext(hosted, "SAPUI5 library", "HTTPS", "Source of the UI controls")
+    }
+    Rel(spa, files, "Loads demo files", "HTTPS")
+    Rel(spa, ui5, "Uses controls from", "Browser")
+    Rel(ui5, hosted, "Downloads", "HTTPS")
+    UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")`
+			},
+			{
+				id: "local",
+				title: "9. Local run",
+				lead: "npm start serves the same files on port 8086. SAPUI5 still comes from ui5.sap.com.",
+				source: `C4Deployment
+    title Deployment diagram - Local run
+    Deployment_Node(device, "Developer device", "Browser") {
+        Container(spa, "Warehouse Cockpit", "SAPUI5 1.136", "Runs the screen and the simulation")
+        Container_Ext(ui5, "SAPUI5 1.136.23", "JavaScript", "Loaded into this browser tab")
+    }
+    Deployment_Node(machine, "Developer machine", "UI5 CLI") {
+        Container(server, "Local server", "ui5 serve, port 8086", "Serves the webapp folder")
+    }
+    Deployment_Node(cdn, "SAPUI5 CDN", "ui5.sap.com") {
+        Container_Ext(hosted, "SAPUI5 library", "HTTPS", "Source of the UI controls")
+    }
+    Rel(spa, server, "Loads demo files", "HTTP")
+    Rel(spa, ui5, "Uses controls from", "Browser")
+    Rel(ui5, hosted, "Downloads", "HTTPS")
+    UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")`
+			}
+		];
+
+		const root = document.getElementById("diagrams");
+		for (const diagram of diagrams) {
+			const article = document.createElement("article");
+			article.id = diagram.id;
+			article.innerHTML = `<h2>${diagram.title}</h2><p class="lead">${diagram.lead}</p><div class="diagram"></div>`;
+			root.appendChild(article);
+		}
+
+		mermaid.initialize({
+			startOnLoad: false,
+			securityLevel: "loose",
+			theme: "neutral",
+			c4: { useMaxWidth: false }
+		});
+
+		for (const diagram of diagrams) {
+			const host = document.querySelector(`#${diagram.id} .diagram`);
+			try {
+				const rendered = await mermaid.render(`m-${diagram.id}`, diagram.source);
+				host.innerHTML = rendered.svg;
+			} catch (error) {
+				host.innerHTML = `<div class="error">${String(error && error.message ? error.message : error)}</div>`;
+			}
+		}
+		document.documentElement.dataset.diagrams = "ready";
+	</script>
+</body>
+</html>
